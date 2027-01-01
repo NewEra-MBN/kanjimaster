@@ -171,66 +171,74 @@ export function shuffle(arr) {
   return copy;
 }
 
-export function generateQuestions(cards) {
-  return shuffle(cards).map((card, idx) => {
-    const modes = ['meaning-to-kanji', 'word-to-reading', 'sentence-blank'];
-    const mode = card.words?.length ? modes[idx % modes.length] : 'meaning-to-kanji';
+export function generateQuestions(cards, questionsPerCard = 2) {
+  const allQuestions = [];
+  const modes = ['meaning-to-kanji', 'word-to-reading', 'sentence-blank'];
 
-    // Build distractors prioritizing lookAlikes, then same level
-    const lookAlikeCards = KANJI_DATA.filter((c) => card.lookAlikes?.includes(c.kanji) && c.id !== card.id);
-    const otherCards = shuffle(KANJI_DATA.filter((c) => c.id !== card.id && !lookAlikeCards.includes(c)));
-    const distractors = [...lookAlikeCards, ...otherCards].slice(0, 3);
+  cards.forEach((card, cardIdx) => {
+    for (let qNum = 0; qNum < questionsPerCard; qNum++) {
+      const mode = card.words?.length
+        ? modes[(cardIdx + qNum) % modes.length]
+        : 'meaning-to-kanji';
 
-    if (mode === 'word-to-reading' && card.words[0]) {
-      const targetWord = card.words[0];
-      const options = shuffle([
-        targetWord.reading,
-        ...distractors.map((d) => d.words?.[0]?.reading || d.kunyomi.split('/')[0].trim()),
-      ]);
-      return {
-        id: `${card.id}-${idx}`,
-        kanjiId: card.id,
-        card,
-        mode,
-        prompt: targetWord.word,
-        subPrompt: `Reading for "${targetWord.meaning}"`,
-        answer: targetWord.reading,
-        options: Array.from(new Set(options)).slice(0, 4),
-      };
+      const lookAlikeCards = KANJI_DATA.filter(
+        (c) => card.lookAlikes?.includes(c.kanji) && c.id !== card.id
+      );
+      const otherCards = shuffle(
+        KANJI_DATA.filter((c) => c.id !== card.id && !lookAlikeCards.includes(c))
+      );
+      const distractors = [...lookAlikeCards, ...otherCards].slice(0, 3);
+
+      if (mode === 'word-to-reading' && card.words[0]) {
+        const targetWord = card.words[qNum % card.words.length] || card.words[0];
+        const options = shuffle([
+          targetWord.reading,
+          ...distractors.map((d) => d.words?.[0]?.reading || d.kunyomi.split('/')[0].trim()),
+        ]);
+        allQuestions.push({
+          id: `${card.id}-${qNum}`,
+          kanjiId: card.id,
+          card,
+          mode,
+          prompt: targetWord.word,
+          subPrompt: `Reading for "${targetWord.meaning}"`,
+          answer: targetWord.reading,
+          options: Array.from(new Set(options)).slice(0, 4),
+        });
+      } else if (mode === 'sentence-blank' && card.words[0]?.sentence) {
+        const targetWord = card.words[qNum % card.words.length] || card.words[0];
+        const blanked = targetWord.sentence.replace(targetWord.word, '＿＿');
+        const options = shuffle([
+          targetWord.word,
+          ...distractors.map((d) => d.words?.[0]?.word || d.kanji),
+        ]);
+        allQuestions.push({
+          id: `${card.id}-${qNum}`,
+          kanjiId: card.id,
+          card,
+          mode,
+          prompt: blanked,
+          subPrompt: `Word match: "${targetWord.meaning}"`,
+          answer: targetWord.word,
+          options: Array.from(new Set(options)).slice(0, 4),
+        });
+      } else {
+        const options = shuffle([card.kanji, ...distractors.map((d) => d.kanji)]);
+        allQuestions.push({
+          id: `${card.id}-${qNum}`,
+          kanjiId: card.id,
+          card,
+          mode: 'meaning-to-kanji',
+          prompt: card.meaning,
+          subPrompt: 'Select the matching kanji',
+          answer: card.kanji,
+          options: Array.from(new Set(options)).slice(0, 4),
+        });
+      }
     }
-
-    if (mode === 'sentence-blank' && card.words[0]?.sentence) {
-      const targetWord = card.words[0];
-      const blanked = targetWord.sentence.replace(targetWord.word, '＿＿');
-      const options = shuffle([
-        targetWord.word,
-        ...distractors.map((d) => d.words?.[0]?.word || d.kanji),
-      ]);
-      return {
-        id: `${card.id}-${idx}`,
-        kanjiId: card.id,
-        card,
-        mode,
-        prompt: blanked,
-        subPrompt: `Fill in: "${targetWord.meaning}"`,
-        answer: targetWord.word,
-        options: Array.from(new Set(options)).slice(0, 4),
-      };
-    }
-
-    // Default: meaning-to-kanji
-    const options = shuffle([card.kanji, ...distractors.map((d) => d.kanji)]);
-    return {
-      id: `${card.id}-${idx}`,
-      kanjiId: card.id,
-      card,
-      mode: 'meaning-to-kanji',
-      prompt: card.meaning,
-      subPrompt: 'Select the matching kanji',
-      answer: card.kanji,
-      options: Array.from(new Set(options)).slice(0, 4),
-    };
   });
+
+  return shuffle(allQuestions);
 }
 
 export function getLevelProgress(progress) {

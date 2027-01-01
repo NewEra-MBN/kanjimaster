@@ -58,10 +58,10 @@ describe('Kanji N5-N2 Gate & SRS Engine', () => {
     expect(getDueReviews(p, now + 86400000 * 2).length).toBe(5);
   });
 
-  it('generates 4-option questions for a set', () => {
+  it('generates 10 questions (2 per kanji) for a 5-kanji set', () => {
     const sets = getSets();
     const qs = generateQuestions(sets[0].cards);
-    expect(qs.length).toBe(5);
+    expect(qs.length).toBe(10);
     for (const q of qs) {
       expect(q.options.length).toBeGreaterThanOrEqual(2);
       expect(q.options).toContain(q.answer);

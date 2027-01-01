@@ -44,6 +44,8 @@ export default function App() {
 
   // Quiz state: { type: 'set'|'block'|'cycle'|'rv'|'weak', index?: number, questions: [], currentIdx: 0, missedIds: [], selected: null, finished: false }
   const [quiz, setQuiz] = useState(null);
+  // Flashcard state: { cards: [], currentIdx: 0, flipped: false }
+  const [flashcards, setFlashcards] = useState(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
@@ -130,6 +132,108 @@ export default function App() {
     };
     reader.readAsText(file);
   };
+
+  // ================= FLASHCARD VIEW =================
+  if (flashcards) {
+    const card = flashcards.cards[flashcards.currentIdx];
+    const pct = ((flashcards.currentIdx + 1) / flashcards.cards.length) * 100;
+
+    const handleFlashcardRate = (isCorrect) => {
+      setProgress((prev) => recordReviewResult(prev, card.id, isCorrect));
+      if (flashcards.currentIdx + 1 >= flashcards.cards.length) {
+        setFlashcards(null);
+      } else {
+        setFlashcards((prev) => ({
+          ...prev,
+          currentIdx: prev.currentIdx + 1,
+          flipped: false,
+        }));
+      }
+    };
+
+    return (
+      <div className="main-content" style={{ display: 'flex', flexDirection: 'column', paddingBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <button
+            onClick={() => setFlashcards(null)}
+            style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '0.9rem' }}
+          >
+            ✕ Exit Flashcards
+          </button>
+          <span style={{ fontSize: '0.85rem', color: 'var(--muted)', fontWeight: 600 }}>
+            {flashcards.currentIdx + 1} / {flashcards.cards.length}
+          </span>
+        </div>
+
+        <div className="progress-bar">
+          <div className="progress-fill" style={{ width: `${pct}%` }} />
+        </div>
+
+        <div
+          className="card"
+          onClick={() => setFlashcards((prev) => ({ ...prev, flipped: !prev.flipped }))}
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            alignItems: 'center',
+            cursor: 'pointer',
+            textAlign: 'center',
+            minHeight: 280,
+          }}
+        >
+          {!flashcards.flipped ? (
+            <>
+              <div className="kanji-hero">{card.kanji}</div>
+              <div style={{ color: 'var(--muted)', fontSize: '0.85rem', marginBottom: 12 }}>
+                {card.words.map((w) => w.word).join('  ・  ')}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--accent)', marginTop: 8 }}>
+                Tap card to flip
+              </div>
+            </>
+          ) : (
+            <div style={{ width: '100%' }}>
+              <div style={{ fontFamily: 'var(--font-serif)', fontSize: '2.5rem', marginBottom: 4 }}>{card.kanji}</div>
+              <h2 style={{ margin: '0 0 6px' }}>{card.meaning}</h2>
+              <div style={{ color: 'var(--accent)', fontSize: '0.9rem', marginBottom: 12 }}>
+                {card.kunyomi} / {card.onyomi}
+              </div>
+              <div style={{ background: 'var(--surface-2)', padding: 10, borderRadius: 10, fontSize: '0.85rem', marginBottom: 12, textAlign: 'left' }}>
+                {card.story}
+              </div>
+              {card.words.map((w, i) => (
+                <div key={i} className="word-row" style={{ fontSize: '0.9rem' }}>
+                  <span><strong>{w.word}</strong> ({w.reading})</span>
+                  <span style={{ color: 'var(--muted)' }}>{w.meaning}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {flashcards.flipped ? (
+          <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+            <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => handleFlashcardRate(false)}>
+              Again (Weak)
+            </button>
+            <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => handleFlashcardRate(true)}>
+              Got It
+            </button>
+          </div>
+        ) : (
+          <button
+            className="btn btn-secondary"
+            style={{ marginTop: 12 }}
+            onClick={() => setFlashcards((prev) => ({ ...prev, flipped: true }))}
+          >
+            Show Answer
+          </button>
+        )}
+      </div>
+    );
+  }
 
   // ================= QUIZ VIEW =================
   if (quiz) {
@@ -319,7 +423,7 @@ export default function App() {
               style={{ flex: 2 }}
               onClick={() => startQuiz('set', activeSet.cards, activeSet.setIndex)}
             >
-              Take Set Test (5)
+              Take Set Test (10)
             </button>
           )}
         </div>
@@ -436,20 +540,39 @@ export default function App() {
                 : 'No reviews due right now!'}
             </p>
             {dueReviews.length > 0 ? (
-              <button className="btn btn-primary" onClick={() => startQuiz('rv', dueReviews.slice(0, 20))}>
-                Start RV ({Math.min(dueReviews.length, 20)} Kanji)
-              </button>
-            ) : (
-              Object.keys(progress.srs).length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button className="btn btn-primary" onClick={() => startQuiz('rv', dueReviews.slice(0, 20))}>
+                  Start RV Quiz ({Math.min(dueReviews.length, 20)} Kanji)
+                </button>
                 <button
                   className="btn btn-secondary"
-                  onClick={() => {
-                    const learned = KANJI_DATA.filter((c) => progress.srs[c.id]);
-                    startQuiz('rv', learned.slice(0, 10));
-                  }}
+                  onClick={() => setFlashcards({ cards: dueReviews.slice(0, 20), currentIdx: 0, flipped: false })}
                 >
-                  Quick Practice (10 Learned)
+                  Flashcard Review ({Math.min(dueReviews.length, 20)})
                 </button>
+              </div>
+            ) : (
+              Object.keys(progress.srs).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const learned = KANJI_DATA.filter((c) => progress.srs[c.id]);
+                      startQuiz('rv', learned.slice(0, 10));
+                    }}
+                  >
+                    Quick Quiz (10 Learned)
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const learned = KANJI_DATA.filter((c) => progress.srs[c.id]);
+                      setFlashcards({ cards: learned, currentIdx: 0, flipped: false });
+                    }}
+                  >
+                    Flashcards ({Object.keys(progress.srs).length} Learned)
+                  </button>
+                </div>
               )
             )}
           </div>
