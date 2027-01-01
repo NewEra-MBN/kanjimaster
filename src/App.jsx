@@ -12,6 +12,7 @@ import {
   Download,
   Upload,
   Trash2,
+  Layers,
 } from 'lucide-react';
 import { KANJI_DATA, JLPT_LEVELS } from './data/kanjiData.js';
 import {
@@ -578,6 +579,56 @@ export default function App() {
           </div>
         )}
 
+        {tab === 'cards' && (
+          <>
+            <div className="card" style={{ textAlign: 'center', padding: '24px 16px' }}>
+              <Layers size={36} color="#f97316" style={{ marginBottom: 10 }} />
+              <h2 style={{ margin: '0 0 6px' }}>Flashcards</h2>
+              <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>
+                {Object.keys(progress.srs).length > 0
+                  ? `Revise your ${Object.keys(progress.srs).length} learned kanji anytime.`
+                  : 'Pass N5 Set 1 to unlock your first flashcards!'}
+              </p>
+              {Object.keys(progress.srs).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      const learned = KANJI_DATA.filter((c) => progress.srs[c.id]);
+                      setFlashcards({ cards: learned, currentIdx: 0, flipped: false });
+                    }}
+                  >
+                    Start Flashcards ({Object.keys(progress.srs).length})
+                  </button>
+                  {weakCards.length > 0 && (
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => setFlashcards({ cards: weakCards, currentIdx: 0, flipped: false })}
+                    >
+                      Weak Kanji Flashcards ({weakCards.length})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {Object.keys(progress.srs).length > 0 && (
+              <div className="set-grid">
+                {KANJI_DATA.filter((c) => progress.srs[c.id]).map((c) => (
+                  <button
+                    key={c.id}
+                    className="set-tile"
+                    onClick={() => setFlashcards({ cards: [c], currentIdx: 0, flipped: false })}
+                  >
+                    <div style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem' }}>{c.kanji}</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>{c.meaning}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
         {tab === 'weak' && (
           <>
             <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -675,6 +726,10 @@ export default function App() {
           <RotateCcw size={20} />
           <span>RV</span>
           {dueReviews.length > 0 && <span className="nav-badge">{dueReviews.length}</span>}
+        </button>
+        <button className={`nav-btn ${tab === 'cards' ? 'active' : ''}`} onClick={() => setTab('cards')}>
+          <Layers size={20} />
+          <span>Cards</span>
         </button>
         <button className={`nav-btn ${tab === 'weak' ? 'active' : ''}`} onClick={() => setTab('weak')}>
           <AlertTriangle size={20} />
