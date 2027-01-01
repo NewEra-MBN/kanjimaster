@@ -21,6 +21,7 @@ import {
   completeGateTest,
   getDueReviews,
   recordReviewResult,
+  markKanjiLearned,
   generateQuestions,
   getLevelProgress,
   SETS_PER_BLOCK,
@@ -55,6 +56,16 @@ export default function App() {
   const sets = useMemo(() => getSets(), []);
   const levelStats = useMemo(() => getLevelProgress(progress), [progress]);
   const dueReviews = useMemo(() => getDueReviews(progress), [progress]);
+  const learnedCards = useMemo(() => {
+    const ids = new Set([...(progress.learnedIds || []), ...Object.keys(progress.srs)]);
+    return KANJI_DATA.filter((c) => ids.has(c.id));
+  }, [progress.learnedIds, progress.srs]);
+
+  useEffect(() => {
+    if (activeSet && activeSet.cards[learnCardIdx]) {
+      setProgress((prev) => markKanjiLearned(prev, activeSet.cards[learnCardIdx].id));
+    }
+  }, [activeSet, learnCardIdx]);
   const weakCards = useMemo(
     () => KANJI_DATA.filter((c) => progress.weakList.includes(c.id)),
     [progress.weakList]
@@ -444,7 +455,7 @@ export default function App() {
           <span className="brand-badge">N5 → N2</span>
         </div>
         <div style={{ fontSize: '0.85rem', color: 'var(--muted)', fontWeight: 600 }}>
-          {Object.keys(progress.srs).length} / {KANJI_DATA.length} Kanji
+          {learnedCards.length} / {KANJI_DATA.length} Kanji
         </div>
       </header>
 
@@ -585,20 +596,17 @@ export default function App() {
               <Layers size={36} color="#f97316" style={{ marginBottom: 10 }} />
               <h2 style={{ margin: '0 0 6px' }}>Flashcards</h2>
               <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>
-                {Object.keys(progress.srs).length > 0
-                  ? `Revise your ${Object.keys(progress.srs).length} learned kanji anytime.`
-                  : 'Pass N5 Set 1 to unlock your first flashcards!'}
+                {learnedCards.length > 0
+                  ? `Revise your ${learnedCards.length} learned kanji anytime.`
+                  : 'Open N5 Set 1 to start learning your first kanji!'}
               </p>
-              {Object.keys(progress.srs).length > 0 && (
+              {learnedCards.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <button
                     className="btn btn-primary"
-                    onClick={() => {
-                      const learned = KANJI_DATA.filter((c) => progress.srs[c.id]);
-                      setFlashcards({ cards: learned, currentIdx: 0, flipped: false });
-                    }}
+                    onClick={() => setFlashcards({ cards: learnedCards, currentIdx: 0, flipped: false })}
                   >
-                    Start Flashcards ({Object.keys(progress.srs).length})
+                    Start Flashcards ({learnedCards.length})
                   </button>
                   {weakCards.length > 0 && (
                     <button
@@ -612,9 +620,9 @@ export default function App() {
               )}
             </div>
 
-            {Object.keys(progress.srs).length > 0 && (
+            {learnedCards.length > 0 && (
               <div className="set-grid">
-                {KANJI_DATA.filter((c) => progress.srs[c.id]).map((c) => (
+                {learnedCards.map((c) => (
                   <button
                     key={c.id}
                     className="set-tile"

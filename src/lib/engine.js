@@ -13,6 +13,7 @@ export function createInitialProgress() {
     passedBlocks: [],    // array of block indices
     passedCycles: [],    // array of cycle indices
     pendingGate: null,   // null | { type: 'block' | 'cycle', index: number }
+    learnedIds: [],      // array of kanjiId viewed/studied in Learn Mode
     srs: {},             // { [kanjiId]: { level: number, nextDue: number, streak: number } }
     weakList: [],        // array of kanjiId
     stats: {
@@ -41,6 +42,15 @@ export function getSets() {
     });
   }
   return sets;
+}
+
+export function markKanjiLearned(progress, kanjiId) {
+  const existing = progress.learnedIds || [];
+  if (existing.includes(kanjiId)) return progress;
+  return {
+    ...progress,
+    learnedIds: [...existing, kanjiId],
+  };
 }
 
 export function getGateStatus(progress) {
